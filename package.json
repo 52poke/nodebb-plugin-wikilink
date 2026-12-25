@@ -1,11 +1,8 @@
 {
   "name": "nodebb-plugin-wikilink",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "A NodeBB plugin to link [[text]] with the the appropriate wiki-system.",
   "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mudkipme/nodebb-plugin-wikilink.git"
@@ -22,6 +19,15 @@
   },
   "homepage": "https://github.com/mudkipme/nodebb-plugin-wikilink#readme",
   "nbbpm": {
-    "compatibility": "^1.6.0"
+    "compatibility": "^4.17.3"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "parse5": "8.1.1"
   }
 }

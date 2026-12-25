@@ -1,36 +1,32 @@
 {
-    "id": "nodebb-plugin-wikilink",
-    "name": "Wiki Link",
-    "description": "A NodeBB plugin to link [[text]] with the the appropriate wiki-system.",
-    "url": "https://github.com/mudkipme/nodebb-plugin-wikilink",
-    "library": "./index.js",
-    "acpScripts": [
-        "public/js/admin.js"
-    ],
-    "staticDirs": {
-        "js": "public/js"
+  "id": "nodebb-plugin-wikilink",
+  "hooks": [
+    {
+      "hook": "static:app.load",
+      "method": "init"
     },
-    "templates": "./public/templates",
-    "hooks": [
-        {
-            "hook": "static:app.load",
-            "method": "onLoad"
-        },
-        {
-            "hook": "filter:parse.post",
-            "method": "parsePost"
-        },
-        {
-            "hook": "filter:parse.signature",
-            "method": "parseSignature"
-        },
-        {
-            "hook": "filter:parse.aboutme",
-            "method": "parseAboutMe"
-        },
-        {
-            "hook": "filter:admin.header.build",
-            "method": "addAdminMenu"
-        }
-    ]
+    {
+      "hook": "filter:admin.header.build",
+      "method": "admin"
+    },
+    {
+      "hook": "filter:parse.post",
+      "method": "post",
+      "priority": 50
+    },
+    {
+      "hook": "filter:parse.signature",
+      "method": "signature",
+      "priority": 50
+    },
+    {
+      "hook": "filter:parse.aboutme",
+      "method": "about",
+      "priority": 50
+    }
+  ],
+  "templates": "templates",
+  "modules": {
+    "../admin/plugins/wikilink.js": "admin.js"
+  }
 }

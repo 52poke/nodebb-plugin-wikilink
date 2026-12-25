@@ -1,71 +1,89 @@
-const meta = require.main.require('./src/meta');
-const utils = require.main.require('./src/utils');
+'use strict';
 
-const WikiLink = {
-    config: {
-        prefix: 'https://en.wikipedia.org/wiki/'
-    },
+const { parseFragment, serialize, defaultTreeAdapter: tree, html } = require('parse5');
 
-    async onLoad({ router, middleware }) {
-        function render(req, res) {
-            res.render('admin/plugins/wikilink');
-        }
+let prefix = 'https://en.wikipedia.org/wiki/';
 
-        router.get('/admin/plugins/wikilink', middleware.admin.buildHeader, render);
-        router.get('/api/admin/plugins/wikilink', render);
+function parsePrefix(value) {
+	const url = new URL(value);
+	if (!['https:', 'http:'].includes(url.protocol)) {
+		throw new Error('[[error:invalid-url]]');
+	}
+	return url.href;
+}
 
-        const options = await meta.settings.get('wikilink');
-        WikiLink.config = Object.assign({}, WikiLink.config, options);
-        return { router, middleware };
-    },
-
-    parse(text) {
-        const makeLink = (title, display) => {
-            display = utils.escapeHTML(display);
-            const [article, hash] = title.split('#');
-            let path = article.split(' ').join('_')
-            .split('/').map(encodeURIComponent).join('/');
-            if (hash) {
-                path += '#' + encodeURIComponent(hash).split('%').join('.');
-            }
-            return `<a href="${WikiLink.config.prefix}${path}" title="${display}">${display}</a>`;
-        };
-
-        text = text.replace(/\[\[([^\[\]\|]{1,200})\]\]/g, (_, title) => makeLink(title, title));
-        text = text.replace(/\[\[([^\[\]\|]{1,200})\|([^\[\]\|]{1,200})\]\]/g,
-            (_, title, display) => makeLink(title, display));
-        return text;
-    },
-
-    async parsePost(data) {
-        if (data && data.postData && data.postData.content) {
-            data.postData.content = WikiLink.parse(data.postData.content);
-        }
-        return data;
-    },
-
-    async parseSignature(data) {
-        if (data && data.userData && data.userData.signature) {
-            data.userData.signature = WikiLink.parse(data.userData.signature);
-        }
-        return data;
-    },
-
-    async parseAboutMe(aboutme) {
-        if (aboutme) {
-            aboutme = WikiLink.parse(aboutme);
-        }
-        return aboutme;
-    },
-
-    async addAdminMenu(custom_header) {
-        custom_header.plugins.push({
-            route: '/plugins/wikilink',
-            icon: 'fa-wikipedia-w',
-            name: 'Wiki Link',
-        });
-        return custom_header;
-    }
+exports.init = async ({ router }) => {
+	const routes = nodebb.require('./src/routes/helpers');
+	const meta = nodebb.require('./src/meta');
+	const settings = await meta.settings.get('wikilink');
+	if (settings.prefix) {
+		prefix = parsePrefix(settings.prefix);
+	}
+	routes.setupAdminPageRoute(router, '/admin/plugins/wikilink', [], (req, res) => {
+		res.render('admin/plugins/wikilink', { prefix });
+	});
+	nodebb.require('./src/socket.io/admin').plugins.wikilink = async (socket, data) => {
+		const value = parsePrefix(data.prefix);
+		await meta.settings.set('wikilink', { prefix: value });
+		prefix = value;
+	};
 };
 
-module.exports = WikiLink;
+exports.admin = async (header) => {
+	header.plugins.push({ route: '/plugins/wikilink', icon: 'fa-wikipedia-w', name: 'Wiki Link' });
+	return header;
+};
+
+function wikiLink(title, label = title) {
+	const [article, fragment] = title.split('#');
+	const path = article.replaceAll(' ', '_').split('/').map(encodeURIComponent).join('/');
+	const anchor = fragment ? '#' + encodeURIComponent(fragment).replaceAll('%', '.') : '';
+	const anchorNode = tree.createElement('a', html.NS.HTML, [{ name: 'href', value: prefix + path + anchor }]);
+	tree.insertText(anchorNode, label);
+	return anchorNode;
+}
+
+function link(source) {
+	if (!source?.includes('[[')) {
+		return source;
+	}
+	const fragment = parseFragment(source);
+	function visit(node) {
+		if (['a', 'code', 'pre', 'script', 'style'].includes(node.tagName)) {
+			return;
+		}
+		node.childNodes = node.childNodes.flatMap((child) => {
+			if (child.childNodes) {
+				visit(child);
+			}
+			if (child.nodeName !== '#text' || !child.value.includes('[[')) {
+				return child;
+			}
+			const pattern = /\[\[([^\[\]|\n]{1,200})(?:\|([^\[\]|\n]{1,200}))?\]\]/g;
+			const parts = [];
+			let offset = 0;
+			for (const match of child.value.matchAll(pattern)) {
+				parts.push(tree.createTextNode(child.value.slice(offset, match.index)), wikiLink(match[1], match[2]));
+				offset = match.index + match[0].length;
+			}
+			parts.push(tree.createTextNode(child.value.slice(offset)));
+			return parts;
+		});
+	}
+	visit(fragment);
+	return serialize(fragment);
+}
+
+exports.post = async (data) => {
+	if (data?.postData && data.type !== 'plaintext') {
+		data.postData.content = link(data.postData.content);
+	}
+	return data;
+};
+exports.signature = async (data) => {
+	if (data?.userData) {
+		data.userData.signature = link(data.userData.signature);
+	}
+	return data;
+};
+exports.about = async html => link(html);
