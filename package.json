@@ -5,7 +5,7 @@
   "main": "index.js",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mudkipme/nodebb-plugin-wikilink.git"
+    "url": "git+https://github.com/52poke/nodebb-plugin-wikilink.git"
   },
   "keywords": [
     "nodebb",
@@ -15,9 +15,9 @@
   "author": "Mudkip",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/mudkipme/nodebb-plugin-wikilink/issues"
+    "url": "https://github.com/52poke/nodebb-plugin-wikilink/issues"
   },
-  "homepage": "https://github.com/mudkipme/nodebb-plugin-wikilink#readme",
+  "homepage": "https://github.com/52poke/nodebb-plugin-wikilink#readme",
   "nbbpm": {
     "compatibility": "^4.17.3"
   },
@@ -29,5 +29,11 @@
   },
   "dependencies": {
     "parse5": "8.1.1"
-  }
+  },
+  "files": [
+    "admin.js",
+    "index.js",
+    "plugin.json",
+    "templates"
+  ]
 }
